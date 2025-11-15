@@ -1,0 +1,35 @@
+[
+  {
+    "id": "arrow",
+    "name": "Arrow Tower",
+    "damage": 12,
+    "range": 150,
+    "fireRate": 1.2,
+    "projectileSpeed": 420,
+    "cost": 60,
+    "color": "#6bc2ff",
+    "shape": "triangle"
+  },
+  {
+    "id": "cannon",
+    "name": "Cannon Tower",
+    "damage": 34,
+    "range": 210,
+    "fireRate": 0.55,
+    "projectileSpeed": 300,
+    "cost": 120,
+    "color": "#ffbe4d",
+    "shape": "circle"
+  },
+  {
+    "id": "shock",
+    "name": "Shock Tower",
+    "damage": 7,
+    "range": 110,
+    "fireRate": 3.0,
+    "projectileSpeed": 520,
+    "cost": 90,
+    "color": "#b074ff",
+    "shape": "square"
+  }
+]

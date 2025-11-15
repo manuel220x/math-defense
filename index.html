@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Math Defense</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root { font-family: system-ui, Arial, sans-serif; }
+    body { margin:0; display:flex; height:100vh; background:#12191f; color:#eee; }
+  #leftPanel { width:300px; background:#1e2a33; padding:12px; box-sizing:border-box; overflow-y:auto; }
+    #levelTitle { background:#294554; padding:16px 12px; margin:-12px -12px 12px -12px; border-bottom:3px solid #3498db; font-size:18px; font-weight:bold; text-align:center; color:#ecf0f1; }
+    #towerShopTitle { display:flex; align-items:center; gap:8px; font-size:16px; font-weight:bold; margin-bottom:8px; color:#4fc3dc; }
+    #gameContainer { flex:1; position:relative; display:flex; align-items:center; justify-content:center; }
+    #gameCanvas { background:#0d1418; border:2px solid #2f434f; }
+
+  .screen { display:none; }
+  .screen.active { display:block; }
+
+    #towerShop { margin-top:12px; }
+    .tower-btn { width:100%; margin-bottom:6px; background:#294554; color:#fff; border:none; padding:8px; cursor:pointer; text-align:left; }
+    .tower-btn:hover { background:#356579; }
+    /* Tower Details Modal - Full Screen Takeover */
+    #towerPopupOverlay { position:fixed; inset:0; display:none; background:rgba(0,0,0,0.7); z-index:20; align-items:center; justify-content:center; }
+    #towerPopupOverlay.active { display:flex; }
+    .towerPopupCard { width:380px; background:#1e2a33; border:1px solid #3c5e6f; border-radius:12px; padding:24px; box-shadow:0 10px 50px rgba(0,0,0,0.8); }
+    .towerPopupCard h3 { margin-top:0; font-size:22px; }
+    .towerPopupCard div { margin:12px 0; font-size:14px; line-height:1.6; }
+    .towerPopupCard button { width:100%; padding:12px; margin-top:8px; border:none; cursor:pointer; font-size:14px; }
+    #towerBuyBtn { background:#2d8f2f; color:#fff; }
+    #towerBuyBtn:hover { background:#3aa83a; }
+    #towerBuyBtn:disabled { background:#555; cursor:not-allowed; }
+    #towerCancelBtn { background:#5a5a5a; color:#fff; }
+    #towerCancelBtn:hover { background:#6a6a6a; }
+    #slotsOverlay { position:absolute; inset:0; }
+    .slot { position:absolute; width:40px; height:40px; transform:translate(-50%,-50%); border:2px dashed #4e7d92; border-radius:6px; }
+    .slot.occupied { border-style:solid; border-color:#b55; }
+    #topHUD { position:absolute; top:4px; left:50%; transform:translateX(-50%); display:flex; gap:18px; background:rgba(0,0,0,0.35); padding:6px 14px; border-radius:10px; font-size:14px; }
+        /* Typing Mode Input - Small overlay below manual tower */
+    #typingInput { position:absolute; bottom:120px; left:50%; transform:translateX(-50%); background:transparent; border:none; padding:8px 0; display:none; z-index:12; pointer-events:auto; text-align:center; }
+    #typingInput.active { display:block; }
+    #typingInputField { width:100px; padding:6px; font-size:14px; text-align:center; background:#0d1418; border:1px solid #4fc3dc; color:#4fc3dc; border-radius:4px; transition:all 0.2s; }
+    #typingInputField::placeholder { color:#666; }
+    #typingInputField.wrong { background:#4d1818; border-color:#ff4444; animation:shake 0.3s; }
+    @keyframes shake { 0%, 100% { transform:translateX(0); } 25% { transform:translateX(-5px); } 75% { transform:translateX(5px); } }
+    @keyframes pulse { 0%, 100% { transform:scale(1); } 50% { transform:scale(1.2); } }
+    .floatingText { position:absolute; pointer-events:none; font-weight:bold; font-size:16px; animation:float 1s ease-out forwards; }
+    @keyframes float { 0% { opacity:1; transform:translateY(0); } 100% { opacity:0; transform:translateY(-40px); } }
+
+    #playerScreen input { width:100%; padding:8px; margin-bottom:10px; }
+    #playerScreen button { padding:8px 12px; width:100%; background:#356579; color:#fff; border:none; cursor:pointer; }
+    /* Modal overlay */
+    #modalOverlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.6); z-index:10; }
+    #modalOverlay.hidden { display:none; }
+    .modalCard { width: 420px; background:#1e2a33; border:1px solid #3c5e6f; border-radius:10px; padding:18px; box-shadow:0 8px 40px rgba(0,0,0,0.5); box-sizing:border-box; }
+    .modalCard h2 { margin-top:0; }
+    .modalCard input { width:100%; padding:10px; margin:10px 0; box-sizing:border-box; border:1px solid #3c5e6f; background:#0d1418; color:#fff; border-radius:4px; }
+    .modalCard button { width:100%; padding:10px; background:#356579; color:#fff; border:none; cursor:pointer; box-sizing:border-box; }
+    #levelSelectListModal button { display:block; width:100%; margin:6px 0; padding:8px; background:#294554; border:none; color:#fff; cursor:pointer; }
+    /* Pause Overlay */
+    #pauseOverlay { position:absolute; inset:0; display:none; background:rgba(0,0,0,0.5); z-index:15; align-items:center; justify-content:center; }
+    #pauseOverlay.active { display:flex; }
+    .pauseCard { background:#1e2a33; border:2px solid #3c5e6f; border-radius:12px; padding:32px; text-align:center; min-width:300px; }
+    .pauseCard h2 { margin:0 0 20px; font-size:32px; }
+    .pauseCard p { font-size:14px; margin:0 0 20px; color:#aaa; }
+    .pauseCard button { padding:12px 24px; margin:8px; background:#356579; color:#fff; border:none; cursor:pointer; border-radius:6px; font-size:14px; }
+    .pauseCard button:hover { background:#4a7a94; }
+  </style>
+</head>
+<body>
+  <div id="leftPanel">
+    <div id="levelTitle">Loading...</div>
+    <div id="shopScreen" class="screen">
+      <div id="towerShopTitle">🗼 Tower Shop</div>
+      <div id="towerShopList"></div>
+    </div>
+  </div>
+  <div id="gameContainer">
+    <canvas id="gameCanvas" width="900" height="600"></canvas>
+    <div id="slotsOverlay"></div>
+    <div id="topHUD">
+      <div id="hudHearts">❤️ 5</div>
+      <div id="hudCoins">💰 0</div>
+      <div id="hudRound">📊 Round: 1 / 5</div>
+      <div id="hudCombo" style="color:#ffcc33; font-weight:bold;">🔥 Combo: 0</div>
+    </div>
+    <div id="typingInput">
+      <input type="text" id="typingInputField" placeholder="Answer" inputmode="numeric" />
+    </div>
+    <div id="pauseOverlay">
+      <div class="pauseCard">
+        <h2>PAUSED</h2>
+        <p>Press SPACE to resume</p>
+        <button id="resumeBtn">Resume</button>
+      </div>
+    </div>
+  </div>
+  <!-- Tower Details Modal - Full Screen Takeover -->
+  <div id="towerPopupOverlay">
+    <div class="towerPopupCard">
+      <h3 id="towerPopupTitle"></h3>
+      <canvas id="towerPreviewCanvas" width="140" height="120" style="background:#0d1418; border:1px solid #3c5e6f; border-radius:6px; margin:12px 0; display:block; margin-left:auto; margin-right:auto;"></canvas>
+      <div id="towerPopupStats"></div>
+      <button id="towerBuyBtn" disabled>Buy Tower</button>
+      <button id="towerCancelBtn">Cancel</button>
+    </div>
+  </div>
+  <!-- Victory Modal -->
+  <div id="victoryOverlay" style="position:fixed; inset:0; display:none; background:rgba(0,0,0,0.8); z-index:25; align-items:center; justify-content:center;">
+    <div class="victoryCard" style="width:450px; background:#1e2a33; border:2px solid #4fc3dc; border-radius:12px; padding:32px; text-align:center; box-shadow:0 10px 50px rgba(0,0,0,0.9);">
+      <h2 style="margin:0 0 20px; font-size:32px; color:#4fc3dc;">Level Complete!</h2>
+      <div id="victoryStars" style="font-size:48px; margin:20px 0;"></div>
+      <div id="victoryStats" style="font-size:16px; line-height:1.8; margin:20px 0; text-align:left;"></div>
+      <div style="display:flex; gap:10px; margin-top:24px;">
+        <button id="retryLevelBtn" style="flex:1; padding:12px; background:#5a5a5a; color:#fff; border:none; cursor:pointer; border-radius:6px;">Retry</button>
+        <button id="levelSelectBtn" style="flex:1; padding:12px; background:#356579; color:#fff; border:none; cursor:pointer; border-radius:6px;">Level Select</button>
+        <button id="continueBtn" style="flex:1; padding:12px; background:#2d8f2f; color:#fff; border:none; cursor:pointer; border-radius:6px;">Continue</button>
+      </div>
+    </div>
+  </div>
+  <!-- Centered Modal Overlay -->
+  <div id="modalOverlay">
+    <div class="modalCard">
+      <div id="playerStep" class="screen active">
+        <h2>Math Defense</h2>
+        <label>Player Name</label>
+        <input id="playerNameInputModal" maxlength="16" placeholder="Your name" />
+        <button id="startBtnModal">Start</button>
+      </div>
+      <div id="levelStep" class="screen">
+        <h3>Select Level</h3>
+        <div id="levelSelectListModal"></div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

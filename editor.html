@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Math Defense - Level Editor</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #2c3e50;
+      color: #333;
+      overflow: hidden;
+    }
+
+    .editor-container {
+      display: flex;
+      height: 100vh;
+      gap: 0;
+    }
+
+    .toolbar {
+      width: 120px;
+      background: #34495e;
+      padding: 20px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .toolbar h3 {
+      color: #ecf0f1;
+      font-size: 14px;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    .toolbar button {
+      padding: 10px;
+      border: 2px solid #555;
+      background: #455a64;
+      color: #ecf0f1;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 12px;
+      transition: all 0.2s;
+    }
+
+    .toolbar button:hover {
+      background: #546e7a;
+      border-color: #4dabf7;
+    }
+
+    .toolbar button.active {
+      background: #4dabf7;
+      border-color: #4dabf7;
+      color: white;
+    }
+
+    .toolbar .divider {
+      height: 2px;
+      background: #555;
+      margin: 10px 0;
+    }
+
+    .toolbar label {
+      color: #ecf0f1;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    .toolbar input[type="checkbox"] {
+      cursor: pointer;
+    }
+
+    .zoom-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .zoom-controls button {
+      width: 100%;
+      padding: 8px;
+      font-size: 14px;
+    }
+
+    .zoom-level {
+      color: #ecf0f1;
+      font-size: 11px;
+      text-align: center;
+      margin: 5px 0;
+    }
+
+    .canvas-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #1a252f;
+      padding: 20px;
+      overflow: auto;
+      position: relative;
+    }
+
+    .canvas-wrapper {
+      transform-origin: center center;
+      transition: transform 0.2s ease;
+    }
+
+    #editorCanvas {
+      border: 3px solid #34495e;
+      border-radius: 8px;
+      background: #f8f9fa;
+      cursor: crosshair;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    }
+
+    #editorCanvas.select-mode {
+      cursor: default;
+    }
+
+    .properties-panel {
+      width: 320px;
+      background: #ecf0f1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .properties-panel::after {
+      content: '';
+      position: sticky;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 40px;
+      background: linear-gradient(to bottom, transparent, rgba(236, 240, 241, 0.95));
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .properties-panel.has-scroll::after {
+      opacity: 1;
+    }
+
+    .sticky-stats {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: #ecf0f1;
+      padding: 20px 20px 10px 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+
+    .panel-content {
+      padding: 0 20px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .collapsible-section {
+      background: white;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      background: #3498db;
+      color: white;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.2s;
+    }
+
+    .section-header:hover {
+      background: #2980b9;
+    }
+
+    .section-header h2 {
+      font-size: 16px;
+      margin: 0;
+      color: white;
+      border: none;
+      padding: 0;
+    }
+
+    .section-toggle {
+      font-size: 18px;
+      transition: transform 0.3s;
+    }
+
+    .collapsible-section.collapsed .section-toggle {
+      transform: rotate(-90deg);
+    }
+
+    .section-content {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 2000px;
+      overflow: hidden;
+      transition: max-height 0.3s ease, padding 0.3s ease;
+    }
+
+    .collapsible-section.collapsed .section-content {
+      max-height: 0;
+      padding: 0 16px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-group label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #555;
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      padding: 8px;
+      border: 1px solid #bdc3c7;
+      border-radius: 4px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus {
+      outline: none;
+      border-color: #3498db;
+    }
+
+    .waves-container {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .wave-item {
+      background: white;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #bdc3c7;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      position: relative;
+    }
+
+    .wave-item .wave-header {
+      grid-column: 1 / -1;
+      font-weight: bold;
+      font-size: 13px;
+      color: #2c3e50;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .wave-item .delete-wave {
+      background: #e74c3c;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      padding: 4px 8px;
+      cursor: pointer;
+      font-size: 11px;
+    }
+
+    .wave-item .delete-wave:hover {
+      background: #c0392b;
+    }
+
+    .wave-item .mini-group {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .wave-item .mini-group label {
+      font-size: 10px;
+      color: #666;
+    }
+
+    .wave-item .mini-group input,
+    .wave-item .mini-group select {
+      padding: 5px;
+      font-size: 12px;
+      border: 1px solid #ddd;
+      border-radius: 3px;
+    }
+
+    .add-wave-btn {
+      padding: 10px;
+      background: #27ae60;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 13px;
+    }
+
+    .add-wave-btn:hover {
+      background: #229954;
+    }
+
+    .action-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .action-btn {
+      padding: 12px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 13px;
+      transition: all 0.2s;
+    }
+
+    .action-btn.primary {
+      background: #3498db;
+      color: white;
+    }
+
+    .action-btn.primary:hover {
+      background: #2980b9;
+    }
+
+    .action-btn.secondary {
+      background: #95a5a6;
+      color: white;
+    }
+
+    .action-btn.secondary:hover {
+      background: #7f8c8d;
+    }
+
+    .json-textarea {
+      min-height: 120px;
+      font-family: 'Courier New', monospace;
+      font-size: 11px;
+      resize: vertical;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .stats {
+      background: #3498db;
+      color: white;
+      padding: 10px;
+      border-radius: 6px;
+      font-size: 12px;
+    }
+
+    .stats div {
+      display: flex;
+      justify-content: space-between;
+      margin: 3px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="editor-container">
+    <div class="toolbar">
+      <h3>Tools</h3>
+      <button id="pathModeBtn" class="mode-btn active">📍 Path</button>
+      <button id="towerModeBtn" class="mode-btn">🗼 Tower</button>
+      <button id="selectModeBtn" class="mode-btn">👆 Select</button>
+      
+      <div class="divider"></div>
+      
+      <label>
+        <input type="checkbox" id="gridSnapToggle" checked>
+        Grid Snap
+      </label>
+      
+      <div class="divider"></div>
+      
+      <div class="zoom-controls">
+        <button id="zoomInBtn">🔍+ Zoom In</button>
+        <button id="zoomOutBtn">🔍- Zoom Out</button>
+        <button id="zoomResetBtn">↺ Reset</button>
+        <div class="zoom-level" id="zoomLevel">100%</div>
+      </div>
+      
+      <div class="divider"></div>
+      
+      <button id="undoBtn">↶ Undo</button>
+      <button id="redoBtn">↷ Redo</button>
+      <button id="clearBtn" style="background: #e74c3c;">🗑 Clear</button>
+    </div>
+
+    <div class="canvas-container" id="canvasContainer">
+      <div class="canvas-wrapper" id="canvasWrapper">
+        <canvas id="editorCanvas" width="900" height="600"></canvas>
+      </div>
+    </div>
+
+    <div class="properties-panel" id="propertiesPanel">
+      <div class="sticky-stats">
+        <div class="stats">
+          <div><span>Waypoints:</span><span id="waypointCount">0</span></div>
+          <div><span>Tower Slots:</span><span id="slotCount">0</span></div>
+          <div><span>Waves:</span><span id="waveCount">0</span></div>
+        </div>
+      </div>
+
+      <div class="panel-content">
+        <div class="collapsible-section" id="metadataSection">
+          <div class="section-header">
+            <h2>Level Metadata</h2>
+            <span class="section-toggle">▼</span>
+          </div>
+          <div class="section-content">
+            <div class="form-group">
+              <label>Level ID</label>
+              <input type="number" id="levelId" value="1" min="1">
+            </div>
+            <div class="form-group">
+              <label>Level Name</label>
+              <input type="text" id="levelName" value="New Level">
+            </div>
+            <div class="form-group">
+              <label>Required Stars</label>
+              <input type="number" id="requiredStars" value="0" min="0">
+            </div>
+            <div class="form-group">
+              <label>Unlocks (comma-separated IDs)</label>
+              <input type="text" id="unlocks" value="" placeholder="e.g. 2,3">
+            </div>
+            <div class="form-group">
+              <label>Theme</label>
+              <select id="theme">
+                <option value="multiplication">Multiplication</option>
+                <option value="mixed">Mixed</option>
+                <option value="hard">Hard</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Boss Count</label>
+              <input type="number" id="bossCount" value="1" min="0">
+            </div>
+          </div>
+        </div>
+
+        <div class="collapsible-section" id="wavesSection">
+          <div class="section-header">
+            <h2>Wave Configuration</h2>
+            <span class="section-toggle">▼</span>
+          </div>
+          <div class="section-content">
+            <div class="waves-container" id="wavesContainer"></div>
+            <button class="add-wave-btn" id="addWaveBtn">+ Add Wave</button>
+          </div>
+        </div>
+
+        <div class="collapsible-section" id="exportSection">
+          <div class="section-header">
+            <h2>Export / Import</h2>
+            <span class="section-toggle">▼</span>
+          </div>
+          <div class="section-content">
+            <div class="action-buttons">
+              <button class="action-btn primary" id="exportBtn">💾 Export JSON</button>
+              <button class="action-btn secondary" id="importBtn">📂 Import JSON</button>
+              <button class="action-btn secondary" id="copyBtn">📋 Copy JSON</button>
+              <input type="file" id="fileInput" accept=".json">
+            </div>
+            <div class="form-group">
+              <label>JSON Preview / Paste</label>
+              <textarea class="json-textarea" id="jsonTextarea" placeholder="Paste JSON here and click Load..."></textarea>
+              <button class="action-btn secondary" id="loadJsonBtn">Load from JSON</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('editorCanvas');
+    const ctx = canvas.getContext('2d');
+    const GRID_SIZE = 20;
+
+    const state = {
+      mode: 'path',
+      levelData: {
+        id: 1,
+        name: 'New Level',
+        bossCount: 1,
+        requiredStars: 0,
+        unlocks: [],
+        theme: 'multiplication',
+        path: [],
+        towerSlots: [],
+        waves: []
+      },
+      selectedElement: null,
+      isDragging: false,
+      dragOffset: { x: 0, y: 0 },
+      hoveredElement: null,
+      gridSnap: true,
+      history: [],
+      historyIndex: -1,
+      zoom: 1.0,
+      minZoom: 0.5,
+      maxZoom: 2.0
+    };
+
+    // Initialize
+    renderCanvas();
+    updateStats();
+    updateWaveTable();
+    initCollapsibleSections();
+    initScrollIndicator();
+
+    // Mode switching
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+        e.target.classList.add('active');
+        
+        if (e.target.id === 'pathModeBtn') state.mode = 'path';
+        else if (e.target.id === 'towerModeBtn') state.mode = 'tower';
+        else if (e.target.id === 'selectModeBtn') state.mode = 'select';
+        
+        canvas.className = state.mode === 'select' ? 'select-mode' : '';
+        state.selectedElement = null;
+        renderCanvas();
+      });
+    });
+
+    // Grid snap toggle
+    document.getElementById('gridSnapToggle').addEventListener('change', (e) => {
+      state.gridSnap = e.target.checked;
+    });
+
+    // Clear button
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      if (confirm('Clear all elements? This cannot be undone.')) {
+        state.levelData.path = [];
+        state.levelData.towerSlots = [];
+        state.selectedElement = null;
+        saveToHistory();
+        renderCanvas();
+        updateStats();
+      }
+    });
+
+    // Zoom controls
+    const canvasWrapper = document.getElementById('canvasWrapper');
+    const canvasContainer = document.getElementById('canvasContainer');
+    
+    document.getElementById('zoomInBtn').addEventListener('click', () => {
+      if (state.zoom < state.maxZoom) {
+        state.zoom = Math.min(state.maxZoom, state.zoom + 0.1);
+        updateZoom();
+      }
+    });
+
+    document.getElementById('zoomOutBtn').addEventListener('click', () => {
+      if (state.zoom > state.minZoom) {
+        state.zoom = Math.max(state.minZoom, state.zoom - 0.1);
+        updateZoom();
+      }
+    });
+
+    document.getElementById('zoomResetBtn').addEventListener('click', () => {
+      state.zoom = 1.0;
+      updateZoom();
+    });
+
+    // Mouse wheel zoom
+    canvasContainer.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? -0.05 : 0.05;
+      state.zoom = Math.max(state.minZoom, Math.min(state.maxZoom, state.zoom + delta));
+      updateZoom();
+    });
+
+    function updateZoom() {
+      canvasWrapper.style.transform = `scale(${state.zoom})`;
+      document.getElementById('zoomLevel').textContent = `${Math.round(state.zoom * 100)}%`;
+    }
+
+    // Undo/Redo
+    document.getElementById('undoBtn').addEventListener('click', undo);
+    document.getElementById('redoBtn').addEventListener('click', redo);
+
+    // Canvas interactions
+    canvas.addEventListener('mousedown', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / state.zoom;
+      const y = (e.clientY - rect.top) / state.zoom;
+
+      if (state.mode === 'select') {
+        const element = getElementAtPosition(x, y);
+        if (element) {
+          state.selectedElement = element;
+          state.isDragging = true;
+          state.dragOffset = { x: x - element.x, y: y - element.y };
+        } else {
+          state.selectedElement = null;
+        }
+        renderCanvas();
+      }
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / state.zoom;
+      const y = (e.clientY - rect.top) / state.zoom;
+
+      if (state.isDragging && state.selectedElement) {
+        let newX = x - state.dragOffset.x;
+        let newY = y - state.dragOffset.y;
+
+        if (state.gridSnap) {
+          newX = snapToGrid(newX);
+          newY = snapToGrid(newY);
+        }
+
+        newX = Math.max(0, Math.min(900, newX));
+        newY = Math.max(0, Math.min(600, newY));
+
+        state.selectedElement.x = newX;
+        state.selectedElement.y = newY;
+        renderCanvas();
+      } else {
+        state.hoveredElement = getElementAtPosition(x, y);
+        renderCanvas();
+      }
+    });
+
+    canvas.addEventListener('mouseup', () => {
+      if (state.isDragging) {
+        saveToHistory();
+        state.isDragging = false;
+      }
+    });
+
+    canvas.addEventListener('click', (e) => {
+      if (state.isDragging) return;
+
+      const rect = canvas.getBoundingClientRect();
+      let x = (e.clientX - rect.left) / state.zoom;
+      let y = (e.clientY - rect.top) / state.zoom;
+
+      if (state.gridSnap) {
+        x = snapToGrid(x);
+        y = snapToGrid(y);
+      }
+
+      if (state.mode === 'path') {
+        state.levelData.path.push({ x, y });
+        saveToHistory();
+        renderCanvas();
+        updateStats();
+      } else if (state.mode === 'tower') {
+        state.levelData.towerSlots.push({ x, y });
+        saveToHistory();
+        renderCanvas();
+        updateStats();
+      }
+    });
+
+    canvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (state.selectedElement) {
+        deleteElement(state.selectedElement);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Delete' && state.selectedElement) {
+        deleteElement(state.selectedElement);
+      } else if (e.key === 'z' && e.ctrlKey) {
+        undo();
+      } else if (e.key === 'y' && e.ctrlKey) {
+        redo();
+      }
+    });
+
+    // Form inputs
+    document.getElementById('levelId').addEventListener('input', (e) => {
+      state.levelData.id = parseInt(e.target.value) || 1;
+    });
+
+    document.getElementById('levelName').addEventListener('input', (e) => {
+      state.levelData.name = e.target.value;
+    });
+
+    document.getElementById('requiredStars').addEventListener('input', (e) => {
+      state.levelData.requiredStars = parseInt(e.target.value) || 0;
+    });
+
+    document.getElementById('unlocks').addEventListener('input', (e) => {
+      const val = e.target.value.trim();
+      state.levelData.unlocks = val ? val.split(',').map(s => parseInt(s.trim())).filter(n => !isNaN(n)) : [];
+    });
+
+    document.getElementById('theme').addEventListener('change', (e) => {
+      state.levelData.theme = e.target.value;
+    });
+
+    document.getElementById('bossCount').addEventListener('input', (e) => {
+      state.levelData.bossCount = parseInt(e.target.value) || 0;
+    });
+
+    // Wave management
+    document.getElementById('addWaveBtn').addEventListener('click', () => {
+      state.levelData.waves.push({ normal: 5, boss: 0, speed: 50, ops: 'easy' });
+      updateWaveTable();
+      updateStats();
+    });
+
+    // Export/Import
+    document.getElementById('exportBtn').addEventListener('click', exportJSON);
+    document.getElementById('importBtn').addEventListener('click', () => {
+      document.getElementById('fileInput').click();
+    });
+
+    document.getElementById('fileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          try {
+            const data = JSON.parse(event.target.result);
+            loadLevelData(data);
+          } catch (err) {
+            alert('Invalid JSON file');
+          }
+        };
+        reader.readAsText(file);
+      }
+    });
+
+    document.getElementById('copyBtn').addEventListener('click', () => {
+      const json = JSON.stringify(state.levelData, null, 2);
+      navigator.clipboard.writeText(json).then(() => {
+        alert('JSON copied to clipboard!');
+      });
+    });
+
+    document.getElementById('loadJsonBtn').addEventListener('click', () => {
+      const jsonText = document.getElementById('jsonTextarea').value.trim();
+      if (!jsonText) return;
+      
+      try {
+        const data = JSON.parse(jsonText);
+        loadLevelData(data);
+      } catch (err) {
+        alert('Invalid JSON: ' + err.message);
+      }
+    });
+
+    // Helper functions
+    function snapToGrid(val) {
+      return Math.round(val / GRID_SIZE) * GRID_SIZE;
+    }
+
+    function getElementAtPosition(x, y) {
+      for (let wp of state.levelData.path) {
+        if (Math.hypot(wp.x - x, wp.y - y) < 12) return wp;
+      }
+      for (let slot of state.levelData.towerSlots) {
+        if (Math.hypot(slot.x - x, slot.y - y) < 16) return slot;
+      }
+      return null;
+    }
+
+    function deleteElement(element) {
+      state.levelData.path = state.levelData.path.filter(e => e !== element);
+      state.levelData.towerSlots = state.levelData.towerSlots.filter(e => e !== element);
+      state.selectedElement = null;
+      saveToHistory();
+      renderCanvas();
+      updateStats();
+    }
+
+    function saveToHistory() {
+      state.history = state.history.slice(0, state.historyIndex + 1);
+      state.history.push(JSON.stringify(state.levelData));
+      state.historyIndex++;
+    }
+
+    function undo() {
+      if (state.historyIndex > 0) {
+        state.historyIndex--;
+        state.levelData = JSON.parse(state.history[state.historyIndex]);
+        syncFormFromState();
+        renderCanvas();
+        updateStats();
+        updateWaveTable();
+      }
+    }
+
+    function redo() {
+      if (state.historyIndex < state.history.length - 1) {
+        state.historyIndex++;
+        state.levelData = JSON.parse(state.history[state.historyIndex]);
+        syncFormFromState();
+        renderCanvas();
+        updateStats();
+        updateWaveTable();
+      }
+    }
+
+    function renderCanvas() {
+      ctx.clearRect(0, 0, 900, 600);
+
+      // Draw grid
+      ctx.strokeStyle = '#e0e0e0';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= 900; x += GRID_SIZE) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 600);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= 600; y += GRID_SIZE) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(900, y);
+        ctx.stroke();
+      }
+
+      // Draw path
+      if (state.levelData.path.length > 1) {
+        ctx.strokeStyle = '#ff6b6b';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 4]);
+        ctx.beginPath();
+        ctx.moveTo(state.levelData.path[0].x, state.levelData.path[0].y);
+        for (let i = 1; i < state.levelData.path.length; i++) {
+          const p0 = state.levelData.path[i - 1];
+          const p1 = state.levelData.path[i];
+          const cp1x = p0.x + (p1.x - p0.x) * 0.5;
+          const cp1y = p0.y;
+          const cp2x = p0.x + (p1.x - p0.x) * 0.5;
+          const cp2y = p1.y;
+          ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p1.x, p1.y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Draw waypoints
+      state.levelData.path.forEach((wp, i) => {
+        const isSelected = wp === state.selectedElement;
+        const isHovered = wp === state.hoveredElement;
+
+        ctx.fillStyle = isSelected ? '#ffd43b' : (isHovered ? '#ff8787' : '#ff6b6b');
+        ctx.beginPath();
+        ctx.arc(wp.x, wp.y, isSelected ? 10 : 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#c92a2a';
+        ctx.lineWidth = isSelected ? 3 : 2;
+        ctx.stroke();
+
+        ctx.fillStyle = 'white';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(i + 1, wp.x, wp.y);
+      });
+
+      // Draw tower slots
+      state.levelData.towerSlots.forEach((slot) => {
+        const isSelected = slot === state.selectedElement;
+        const isHovered = slot === state.hoveredElement;
+
+        ctx.fillStyle = isSelected ? 'rgba(255, 212, 59, 0.5)' : (isHovered ? 'rgba(77, 171, 247, 0.7)' : 'rgba(77, 171, 247, 0.4)');
+        ctx.beginPath();
+        ctx.arc(slot.x, slot.y, isSelected ? 14 : 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#1971c2';
+        ctx.lineWidth = isSelected ? 3 : 2;
+        ctx.stroke();
+      });
+    }
+
+    function updateStats() {
+      document.getElementById('waypointCount').textContent = state.levelData.path.length;
+      document.getElementById('slotCount').textContent = state.levelData.towerSlots.length;
+      document.getElementById('waveCount').textContent = state.levelData.waves.length;
+    }
+
+    function updateWaveTable() {
+      const container = document.getElementById('wavesContainer');
+      container.innerHTML = '';
+
+      state.levelData.waves.forEach((wave, index) => {
+        const waveDiv = document.createElement('div');
+        waveDiv.className = 'wave-item';
+        waveDiv.innerHTML = `
+          <div class="wave-header">
+            <span>Wave ${index + 1}</span>
+            <button class="delete-wave" data-index="${index}">🗑</button>
+          </div>
+          <div class="mini-group">
+            <label>Normal</label>
+            <input type="number" class="wave-normal" data-index="${index}" value="${wave.normal}" min="0">
+          </div>
+          <div class="mini-group">
+            <label>Boss</label>
+            <input type="number" class="wave-boss" data-index="${index}" value="${wave.boss || 0}" min="0">
+          </div>
+          <div class="mini-group">
+            <label>Speed</label>
+            <input type="number" class="wave-speed" data-index="${index}" value="${wave.speed}" min="1">
+          </div>
+          <div class="mini-group">
+            <label>Operations</label>
+            <select class="wave-ops" data-index="${index}">
+              <option value="easy" ${wave.ops === 'easy' ? 'selected' : ''}>Easy</option>
+              <option value="mixed" ${wave.ops === 'mixed' ? 'selected' : ''}>Mixed</option>
+              <option value="hard" ${wave.ops === 'hard' ? 'selected' : ''}>Hard</option>
+            </select>
+          </div>
+        `;
+        container.appendChild(waveDiv);
+      });
+
+      // Event listeners for wave inputs
+      container.querySelectorAll('.wave-normal').forEach(input => {
+        input.addEventListener('input', (e) => {
+          const idx = parseInt(e.target.dataset.index);
+          state.levelData.waves[idx].normal = parseInt(e.target.value) || 0;
+        });
+      });
+
+      container.querySelectorAll('.wave-boss').forEach(input => {
+        input.addEventListener('input', (e) => {
+          const idx = parseInt(e.target.dataset.index);
+          state.levelData.waves[idx].boss = parseInt(e.target.value) || 0;
+        });
+      });
+
+      container.querySelectorAll('.wave-speed').forEach(input => {
+        input.addEventListener('input', (e) => {
+          const idx = parseInt(e.target.dataset.index);
+          state.levelData.waves[idx].speed = parseInt(e.target.value) || 50;
+        });
+      });
+
+      container.querySelectorAll('.wave-ops').forEach(select => {
+        select.addEventListener('change', (e) => {
+          const idx = parseInt(e.target.dataset.index);
+          state.levelData.waves[idx].ops = e.target.value;
+        });
+      });
+
+      container.querySelectorAll('.delete-wave').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const idx = parseInt(e.target.dataset.index);
+          state.levelData.waves.splice(idx, 1);
+          updateWaveTable();
+          updateStats();
+        });
+      });
+    }
+
+    function exportJSON() {
+      const json = JSON.stringify(state.levelData, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `level${state.levelData.id}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+
+      document.getElementById('jsonTextarea').value = json;
+    }
+
+    function loadLevelData(data) {
+      state.levelData = data;
+      state.selectedElement = null;
+      syncFormFromState();
+      renderCanvas();
+      updateStats();
+      updateWaveTable();
+      saveToHistory();
+      document.getElementById('jsonTextarea').value = JSON.stringify(data, null, 2);
+    }
+
+    function syncFormFromState() {
+      document.getElementById('levelId').value = state.levelData.id;
+      document.getElementById('levelName').value = state.levelData.name;
+      document.getElementById('requiredStars').value = state.levelData.requiredStars;
+      document.getElementById('unlocks').value = state.levelData.unlocks.join(',');
+      document.getElementById('theme').value = state.levelData.theme;
+      document.getElementById('bossCount').value = state.levelData.bossCount;
+    }
+
+    // Collapsible sections
+    function initCollapsibleSections() {
+      document.querySelectorAll('.section-header').forEach(header => {
+        header.addEventListener('click', () => {
+          const section = header.parentElement;
+          section.classList.toggle('collapsed');
+        });
+      });
+    }
+
+    // Scroll indicator
+    function initScrollIndicator() {
+      const panel = document.getElementById('propertiesPanel');
+      
+      function updateScrollIndicator() {
+        const hasScroll = panel.scrollHeight > panel.clientHeight;
+        const isScrolledToBottom = panel.scrollHeight - panel.scrollTop <= panel.clientHeight + 10;
+        
+        if (hasScroll && !isScrolledToBottom) {
+          panel.classList.add('has-scroll');
+        } else {
+          panel.classList.remove('has-scroll');
+        }
+      }
+      
+      panel.addEventListener('scroll', updateScrollIndicator);
+      window.addEventListener('resize', updateScrollIndicator);
+      
+      // Check initially and after any content changes
+      setTimeout(updateScrollIndicator, 100);
+      
+      // Re-check when sections are expanded/collapsed
+      document.querySelectorAll('.section-header').forEach(header => {
+        header.addEventListener('click', () => {
+          setTimeout(updateScrollIndicator, 350);
+        });
+      });
+    }
+
+    // Save initial state
+    saveToHistory();
+  </script>
+</body>
+</html>
